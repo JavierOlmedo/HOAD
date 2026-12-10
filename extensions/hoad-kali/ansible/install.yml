@@ -1,0 +1,15 @@
+---
+# hoad-kali: nothing to provision.
+# Ludus deploys the Kali from its own template. This play only prints where it is.
+
+- name: HOAD optional Kali
+  hosts: localhost
+  connection: local
+  gather_facts: no
+  tasks:
+    - name: Where the Kali is
+      debug:
+        msg: >-
+          Kali deployed in VLAN 10 at {{ hostvars['kali'].ansible_host | default('<ip_range>.99') }}.
+          Log in with the credentials of the Ludus Kali template.
+          The DNS of mint.local is on PRINTROOM (.10), and in the full lab bank.local is on GOLDVAULT (.11).

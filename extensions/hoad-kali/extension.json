@@ -1,0 +1,12 @@
+{
+    "name": "hoad-kali",
+    "description": "Optional Kali attacking machine inside the HOAD lab network (VLAN 10)",
+    "machines": [
+        "kali (attacker, VLAN 10, .99)"
+    ],
+    "compatibility": [
+        "HOAD",
+        "HOAD-Light"
+    ],
+    "impact": "Adds a Kali desktop VM (4 GB RAM) in VLAN 10. Fits with HOAD-Light on a 19 GB server, not with the full HOAD lab."
+}

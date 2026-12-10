@@ -1,0 +1,26 @@
+# Node.js / Next.js (web/)
+node_modules/
+.next/
+out/
+.env*
+npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Borradores de banners, no se suben
+assets/drafts/

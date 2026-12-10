@@ -1,0 +1,3 @@
+# Keep LF everywhere: install.sh and the Linux templates break with CRLF.
+# Binary files (such as the UTF-16 ADCS templates) are detected and left as they are.
+* text=auto eol=lf

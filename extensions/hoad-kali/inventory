@@ -1,0 +1,4 @@
+; hoad-kali: optional attacking machine in VLAN 10
+; It is not part of the domain and GOAD does not configure it: Ludus deploys it from its Kali template.
+[hoad_kali]
+kali ansible_host={{ip_range}}.99
