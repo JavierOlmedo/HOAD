@@ -11,7 +11,7 @@ HOAD is a layer on top of [GOAD](https://github.com/Orange-Cyberdefense/GOAD) (G
 
 📖 **Walkthrough:** a full public writeup of the heist is on hackpuntes — [English](https://hackpuntes.com/posts/labs/hoad/) · [Español](https://hackpuntes.com/es/posts/labs/hoad/).
 
-> **Version 2026.12.1.** The full `HOAD` lab has been deployed and detonated end to end on Ludus (walkthrough linked above). `HOAD-Light` and the optional `hoad-kali` extension have not been tested yet.
+> **Version 2026.12.2.** The full `HOAD` lab, `HOAD-Light` and the optional `hoad-kali` extension have all been deployed and tested on Ludus (walkthrough linked above). The full chain is detonated end to end, including the Mint Git hook RCE on CONTROLROOM (CVE-2026-60004), verified on Windows.
 
 ## The plan
 

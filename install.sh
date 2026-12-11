@@ -15,7 +15,7 @@
 
 set -euo pipefail
 
-HOAD_VERSION="2026.12.1"
+HOAD_VERSION="2026.12.2"
 HOAD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {

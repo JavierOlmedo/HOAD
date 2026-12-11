@@ -13,7 +13,7 @@ Todo lo que hay dentro del laboratorio está en inglés, con los nombres de la s
 
 📖 **Writeup:** hay un writeup público del atraco completo en hackpuntes — [Español](https://hackpuntes.com/es/posts/labs/hoad/) · [English](https://hackpuntes.com/posts/labs/hoad/).
 
-> **Versión 2026.12.1.** El laboratorio `HOAD` completo se ha desplegado y detonado de principio a fin en Ludus (el writeup está enlazado arriba). `HOAD-Light` y la extensión opcional `hoad-kali` todavía no se han probado.
+> **Versión 2026.12.2.** El laboratorio `HOAD` completo, `HOAD-Light` y la extensión opcional `hoad-kali` se han desplegado y probado en Ludus (el writeup está enlazado arriba). La cadena completa está detonada de principio a fin, incluido el RCE del hook de Mint Git en CONTROLROOM (CVE-2026-60004), comprobado en Windows.
 
 ## El plan
 

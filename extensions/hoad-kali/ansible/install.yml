@@ -1,15 +1,55 @@
 ---
-# hoad-kali: nothing to provision.
-# Ludus deploys the Kali from its own template. This play only prints where it is.
+# hoad-kali: install a focused attack toolset on the in-VLAN Kali.
+#
+# Ludus deploys the VM from its Kali template, which ships core only (no attack tools),
+# and GOAD does not domain-join it. This play adds the tools the HOAD chain uses, so the
+# box is useful from inside VLAN 10 for the techniques that do not cross the Ludus router
+# (LLMNR / NBT-NS poisoning and relay). The DNS of the range must resolve the internet for
+# apt to work: HOAD points the router's AdGuard at a reachable upstream.
 
-- name: HOAD optional Kali
-  hosts: localhost
-  connection: local
-  gather_facts: no
+- name: HOAD optional Kali - attack toolset
+  hosts: hoad_kali
+  gather_facts: yes
+  become: yes
+  vars:
+    hoad_kali_tools:
+      - responder
+      - python3-impacket
+      - impacket-scripts
+      - netexec
+      - certipy-ad
+      - bloodyad
+      - bloodhound.py
+      - python3-ldap3
+      - krb5-user
+      - smbclient
+      - hashcat
+      - john
+      - nmap
+      - wordlists
   tasks:
-    - name: Where the Kali is
-      debug:
+    - name: Update the apt cache
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      register: hoad_kali_apt_update
+      retries: 5
+      delay: 15
+      until: hoad_kali_apt_update is succeeded
+
+    - name: Install the HOAD attack toolset
+      ansible.builtin.apt:
+        name: "{{ hoad_kali_tools }}"
+        state: present
+      register: hoad_kali_apt_install
+      retries: 5
+      delay: 15
+      until: hoad_kali_apt_install is succeeded
+
+    - name: Where the Kali is and what it has
+      ansible.builtin.debug:
         msg: >-
-          Kali deployed in VLAN 10 at {{ hostvars['kali'].ansible_host | default('<ip_range>.99') }}.
-          Log in with the credentials of the Ludus Kali template.
-          The DNS of mint.local is on PRINTROOM (.10), and in the full lab bank.local is on GOLDVAULT (.11).
+          Kali ready at {{ ansible_host | default('<ip_range>.99') }} (login kali / kali).
+          Tools installed: {{ hoad_kali_tools | join(', ') }}.
+          mint.local DNS is on PRINTROOM (.10); in the full lab bank.local is on GOLDVAULT (.11).
+          For the full Kali toolset run on the box: sudo apt install kali-linux-default

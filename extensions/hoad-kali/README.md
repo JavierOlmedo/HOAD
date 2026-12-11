@@ -12,6 +12,12 @@ No. As with GOAD, the lab is meant to be attacked from your own machine through 
 
 Broadcast and multicast traffic (LLMNR, NBT-NS) does not cross the Ludus router, so a few techniques only work from inside VLAN 10. Without this extension you can still do them from a lab machine you have taken over. This extension is for people with resources to spare who prefer a Kali that is already inside.
 
+## What it installs
+
+The Ludus Kali template ships core only, so the extension installs a focused attack toolset with `apt`: `responder`, `python3-impacket`, `impacket-scripts`, `netexec`, `certipy-ad`, `bloodyad`, `bloodhound.py`, `python3-ldap3`, `krb5-user`, `smbclient`, `hashcat`, `john`, `nmap` and `wordlists`. That is enough to walk the whole HOAD chain from inside the VLAN. For the full Kali toolset, run `sudo apt install kali-linux-default` on the box.
+
+The range DNS must resolve the internet for this to work; HOAD already points the router's AdGuard at a reachable upstream.
+
 ## Resources
 
 | Lab | Lab RAM (with the router) | With hoad-kali |
@@ -27,4 +33,4 @@ Broadcast and multicast traffic (LLMNR, NBT-NS) does not cross the Ludus router,
 
 or, on an existing instance, `install_extension hoad-kali` from the GOAD console (Ludus then deploys the new VM).
 
-The Kali is not joined to any domain and GOAD does not configure it. Use the credentials of the Ludus Kali template.
+The Kali is not joined to any domain. Log in with the credentials of the Ludus Kali template (`kali` / `kali`).

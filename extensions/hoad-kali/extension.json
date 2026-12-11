@@ -1,6 +1,6 @@
 {
     "name": "hoad-kali",
-    "description": "Optional Kali attacking machine inside the HOAD lab network (VLAN 10)",
+    "description": "Optional Kali attacking machine inside the HOAD lab network (VLAN 10), with the HOAD attack toolset installed",
     "machines": [
         "kali (attacker, VLAN 10, .99)"
     ],

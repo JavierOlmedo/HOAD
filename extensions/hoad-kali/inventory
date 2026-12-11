@@ -1,4 +1,13 @@
 ; hoad-kali: optional attacking machine in VLAN 10
-; It is not part of the domain and GOAD does not configure it: Ludus deploys it from its Kali template.
+; GOAD does not domain-join it. Ludus deploys it from its Kali template (login kali / kali).
 [hoad_kali]
 kali ansible_host={{ip_range}}.99
+
+[hoad_kali:vars]
+ansible_connection=ssh
+ansible_user=kali
+ansible_password=kali
+ansible_become=true
+ansible_become_password=kali
+ansible_python_interpreter=/usr/bin/python3
+ansible_ssh_common_args=-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
