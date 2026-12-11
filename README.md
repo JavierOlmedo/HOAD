@@ -105,6 +105,12 @@ HOAD is an educational fan project. It is not affiliated with, endorsed by or co
 
 [GPL-3.0](LICENSE), the same license as GOAD.
 
+## Support
+
+If HOAD is useful to you, a ⭐ on GitHub helps a lot, and you can also buy me a coffee.
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-javierolmedo-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/javierolmedo)
+
 <div align="center">
 
 Made with ❤️ in Spain

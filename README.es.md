@@ -107,6 +107,12 @@ HOAD es un proyecto educativo hecho por fans. No tiene relación con *La Casa de
 
 [GPL-3.0](LICENSE), la misma licencia que GOAD.
 
+## Apoya el proyecto
+
+Si HOAD te resulta útil, una ⭐ en GitHub ayuda mucho, y también puedes invitarme a un café.
+
+[![Invítame a un café](https://img.shields.io/badge/Inv%C3%ADtame%20a%20un%20caf%C3%A9-javierolmedo-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/javierolmedo)
+
 <div align="center">
 
 Hecho con ❤️ en España
