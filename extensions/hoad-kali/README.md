@@ -2,9 +2,11 @@
 
 Optional extension for the HOAD labs (`HOAD` and `HOAD-Light`). It adds a Kali desktop inside the lab network.
 
-| Machine | Template | Network | RAM |
+| Machine | Image | Network | RAM |
 |---|---|---|---|
-| kali | `kali-x64-desktop-template` | VLAN 10, `.99` | 4 GB |
+| kali | Ludus: `kali-x64-desktop-template`<br>VirtualBox and VMware: `kalilinux/rolling` box | VLAN 10 or the lab network, `.99` | 4 GB |
+
+Providers: `ludus`, `virtualbox` and `vmware`. There is no Kali for Proxmox, AWS, Azure or VMware ESXi: on those, attack from your own machine or from a lab machine you have taken over.
 
 ## Do you need it?
 
@@ -28,9 +30,11 @@ The range DNS must resolve the internet for this to work; HOAD already points th
 ## Install
 
 ```bash
-./goad.sh -t install -l HOAD-Light -p ludus -e hoad-web -e hoad-kali
+./goad.sh -t install -l HOAD-Light -p ludus -e hoad-kali
 ```
 
-or, on an existing instance, `install_extension hoad-kali` from the GOAD console (Ludus then deploys the new VM).
+or, on an existing instance, `install_extension hoad-kali` from the GOAD console (Ludus then deploys the new VM). On VirtualBox and VMware the Vagrantfile gets the new box and the VM is created with `vagrant up`.
 
-The Kali is not joined to any domain. Log in with the credentials of the Ludus Kali template (`kali` / `kali`).
+On VirtualBox or VMware, replace `-p ludus` with `-p virtualbox` or `-p vmware`.
+
+The Kali is not joined to any domain. Log in with the credentials of the Ludus Kali template (`kali` / `kali`). On VirtualBox and VMware the box uses the Vagrant defaults (`vagrant` / `vagrant`), and SSH is also forwarded to `127.0.0.1:2299`.

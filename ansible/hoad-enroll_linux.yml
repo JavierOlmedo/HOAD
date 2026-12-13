@@ -3,6 +3,8 @@
 # Same enrollment, with two fixes for HOAD:
 #  - Debian 12 does not ship systemd-resolved, which the GOAD role configures and restarts,
 #    so it is installed first and pointed to the DC of the domain, with LLMNR and mDNS off.
+#    Ubuntu 24.04 already has it (apt is a no-op there) and gets the same configuration.
+#    Ubuntu also gets a routing domain for the lab domain, see the Ubuntu-only tasks.
 #  - The DNS record of each Linux machine is only added on the DC of its own domain
 #    (GOLDVAULT has no mint.local zone, so GOAD's playbook fails there).
 
@@ -15,12 +17,12 @@
   hosts: linux_domain
   become: yes
   pre_tasks:
-    - name: Install systemd-resolved (not installed by default on Debian 12)
+    - name: Install systemd-resolved (not installed by default on Debian 12, already on Ubuntu)
       apt:
         name: systemd-resolved
         state: present
         update_cache: yes
-      when: ansible_distribution == 'Debian'
+      when: ansible_os_family == 'Debian'
 
     - name: Point systemd-resolved to the DC before the role runs
       lineinfile:
@@ -28,14 +30,14 @@
         regexp: '^#?DNS='
         line: "DNS={{ dc_ip }}"
         create: yes
-      when: ansible_distribution == 'Debian'
+      when: ansible_os_family == 'Debian'
 
     - name: Folder for systemd-resolved drop-ins
       file:
         path: /etc/systemd/resolved.conf.d
         state: directory
         mode: "0755"
-      when: ansible_distribution == 'Debian'
+      when: ansible_os_family == 'Debian'
 
     # A stock Debian 12 does not answer LLMNR. systemd-resolved would, on UDP 5355,
     # and that port is also what a responder run from LOBBY needs.
@@ -48,16 +50,57 @@
           LLMNR=no
           MulticastDNS=no
         mode: "0644"
-      when: ansible_distribution == 'Debian'
+      when: ansible_os_family == 'Debian'
+
+    # Ubuntu 24.04 only. With a second NIC (Vagrant NAT, cloud) DHCP hands out another DNS
+    # server, and resolved sends .local names only to mDNS unless a domain is routed
+    # explicitly. A global routing domain sends mint.local (and its SRV records) to the DC.
+    - name: Route the lab domain to the DC in systemd-resolved (Ubuntu)
+      copy:
+        dest: /etc/systemd/resolved.conf.d/hoad-domain.conf
+        content: |
+          # HOAD: the lab domain is resolved by its DC, whatever DNS DHCP gives on other NICs
+          [Resolve]
+          Domains=~{{ domain }}
+        mode: "0644"
+      when: ansible_distribution == 'Ubuntu'
+
+    - name: Keep the hostname set by the enrollment (cloud-init, Ubuntu)
+      stat:
+        path: /etc/cloud/cloud.cfg.d
+      register: cloud_cfg_dir
+      when: ansible_distribution == 'Ubuntu'
+
+    - name: Do not let cloud-init reset the hostname on reboot (Ubuntu)
+      copy:
+        dest: /etc/cloud/cloud.cfg.d/99-hoad-hostname.cfg
+        content: |
+          preserve_hostname: true
+        mode: "0644"
+      when:
+        - ansible_distribution == 'Ubuntu'
+        - cloud_cfg_dir.stat.exists | default(false)
 
     - name: Start systemd-resolved
       systemd:
         name: systemd-resolved
         state: restarted
         enabled: yes
-      when: ansible_distribution == 'Debian'
+      when: ansible_os_family == 'Debian'
   roles:
   - { role: 'linux/add_linux_to_domain', tags: 'linux_domain'}
+  post_tasks:
+    # The GOAD role links /etc/resolv.conf to the resolved file that lists the servers
+    # directly, global DNS (the DC) first, as on GOAD's own Ubuntu lx01. That link is kept;
+    # this only stops the deploy here if the DC name does not resolve.
+    - name: Check that the DC name resolves (Ubuntu)
+      command: "getent hosts {{ dc_fqdn }}"
+      changed_when: false
+      retries: 5
+      delay: 3
+      register: dc_lookup
+      until: dc_lookup.rc == 0
+      when: ansible_distribution == 'Ubuntu'
   vars:
     hostname: "{{lab.hosts[dict_key].hostname}}"
     domain: "{{lab.hosts[dict_key].domain}}"

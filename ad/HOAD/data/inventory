@@ -40,7 +40,7 @@ ad_https_proxy=http://x.x.x.x:xxxx
 ; dc01  PRINTROOM    mint.local  (DC)
 ; srv01 CONTROLROOM  mint.local  (ADCS + web enrollment, MSSQL Express)
 ; dc02  GOLDVAULT    bank.local  (DC, Windows Server 2025)
-; lx01  LOBBY        mint.local  (Debian 12, SSSD)
+; lx01  LOBBY        mint.local  (Debian 12 on Ludus, Ubuntu 24.04 elsewhere, SSSD)
 
 ; computers inside domain (mandatory)
 ; usage : build.yml, ad-relations.yml, ad-servers.yml, vulnerabilities.yml

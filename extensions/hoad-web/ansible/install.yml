@@ -48,9 +48,11 @@
 - name: DNS aliases for the webs
   hosts: dc01
   tasks:
+    # GOAD role by path, relative to this playbook: when the lab runs it through
+    # ansible/hoad-web.yml the extension's ansible.cfg (roles_path) does not apply
     - name: Add the web aliases to the mint.local zone
       include_role:
-        name: add_dns_record
+        name: "../../../ansible/roles/add_dns_record"
       vars:
         domain: "{{ lab.hosts['lx01'].domain }}"
         record_name: "{{ item.alias }}"

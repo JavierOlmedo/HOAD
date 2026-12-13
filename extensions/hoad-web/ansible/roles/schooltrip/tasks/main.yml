@@ -1,5 +1,5 @@
 ---
-# School Trip Visits portal on LOBBY (Debian 12)
+# School Trip Visits portal on LOBBY (Debian 12 and Ubuntu 24.04)
 # Next.js 15.2.2 on Node.js (official build), behind nginx on port 80.
 
 - name: Install packages
@@ -99,7 +99,7 @@
     path: "{{ web.app_dir }}/app/.next/BUILD_ID"
   register: portal_build
 
-# runuser from root instead of become_user: some templates (Ludus Debian) only
+# runuser from root instead of become_user: some templates (Ludus Debian, Ubuntu cloud images) only
 # allow sudo to root, so "sudo -u schooltrip" fails with "Missing sudo password"
 - name: Install the dependencies (npm ci)
   command: runuser -u schooltrip -- /opt/node/bin/npm ci --no-audit --no-fund

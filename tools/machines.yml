@@ -1,0 +1,180 @@
+# Single source of truth for the provider files of the HOAD labs.
+# Edit this table and run `python tools/gen_providers.py`. CI runs it with --check.
+
+# Domains: dns_domain is the dict_key of the DC that serves the domain.
+domains:
+  mint.local:
+    title: The Mint
+  bank.local:
+    title: The Bank
+
+# Images per provider. Outside Ludus the Windows Server 2022 machines use 2019,
+# because GOAD does not publish a 2022 image for any other provider.
+images:
+  server_2022:
+    kind: windows
+    os_desc: windows server 2019
+    ludus: win2022-server-x64-template
+    vagrant:
+      box: StefanScherer/windows_2019
+      box_version: "2021.05.15"
+    proxmox: WinServer2019_x64
+    aws:
+      sku: 2019-Datacenter
+      ami: ami-03440f0d88fea1060
+    azure:
+      sku: 2019-Datacenter
+  server_2025:
+    kind: windows
+    os_desc: windows server 2025
+    ludus: win2025-server-x64-tpm-template
+    vagrant:
+      box: GOAD/WindowsServer2025
+      box_version: "2026.02.09"
+    proxmox: WinServer2025_x64
+    aws:
+      sku: 2025-Datacenter
+      ami: ami-0979a3709cb073ec3
+    azure:
+      sku: 2025-Datacenter
+  ubuntu_2404:
+    kind: linux
+    os_desc: ubuntu 24.04
+    ludus: debian-12-x64-server-template
+    vagrant:
+      box: bento/ubuntu-24.04
+      box_version: "202510.26.0"
+    proxmox: Ubuntu_2404_x64
+    aws:
+      sku: 24_04-lts-gen2
+      ami: ami-0bb8b77ad97138af1
+    azure:
+      offer: ubuntu-24_04-lts
+      sku: server
+
+# Settings that only apply to one provider.
+ludus:
+  router_comment: |
+    Debian 11 is out of LTS and its security repository is gone, so the default
+    Ludus router (debian-11-x64-server-template) no longer deploys. Debian 12 router.
+  router:
+    vm_name: debian12-x64
+    template: debian-12-x64-server-template
+    ram_gb: 1
+    cpus: 2
+  vlan: 10
+  inventory_note: |
+    Note: ansible_host *MUST* be an IPv4 address or setting things like DNS
+    servers will break.
+  linux_comment: The Ludus Debian templates log in as debian:debian (passwordless sudo), not localuser
+  linux_user: debian
+  linux_password: debian
+  vars:
+    force_dns_server: "no"
+    dns_server: "{{ip_range}}.254"
+    dns_server_forwarder: "{{ip_range}}.254"
+    ansible_user: localuser
+    ansible_password: password
+proxmox:
+  dns_server: "{{ip_range}}.1"
+aws:
+  instance_type: t3.medium
+azure:
+  size: Standard_B2s
+  size_comments:
+    - "Standard_B2s : 2 CPU / 4GB"
+    - "Standard_B2ms : 2CPU / 8GB"
+    - "Standard_B4ms : 4 cpu / 16 GB"
+# User of the Linux machines on aws and azure
+cloud_linux_user: goadmin
+# User of the Windows machines on aws and azure (password: see each machine)
+cloud_windows_user: ansible
+
+labs:
+  HOAD:
+    vm_prefix: HOAD
+    # Host port forwarded to the SSH of LOBBY (Vagrant providers)
+    lx01_ssh_port: 2231
+    machines:
+      dc01:
+        name: PRINTROOM
+        last_octet: 10
+        image: server_2022
+        ram_gb: 4
+        cpus: 2
+        domain: mint.local
+        dns_domain: dc01
+        password: r0b1YS-sDenAm_u8eROl
+      dc02:
+        name: GOLDVAULT
+        last_octet: 11
+        image: server_2025
+        ram_gb: 4
+        cpus: 2
+        domain: bank.local
+        dns_domain: dc02
+        password: sWzg3Y-EAF1mP_JwjY5F
+      srv01:
+        name: CONTROLROOM
+        last_octet: 21
+        image: server_2022
+        ram_gb: 4
+        cpus: 2
+        domain: mint.local
+        dns_domain: dc01
+        password: U5SOLG-zlSfrj_Tn97ow
+      lx01:
+        name: LOBBY
+        last_octet: 31
+        image: ubuntu_2404
+        ram_gb: 2
+        cpus: 2
+        domain: mint.local
+        # No dns_domain: the Linux host is not domain joined
+        password: vWu7Ph-rdEDG4_8WheJy
+  HOAD-Light:
+    vm_prefix: HOAD-LIGHT
+    lx01_ssh_port: 2241
+    machines:
+      dc01:
+        name: PRINTROOM
+        last_octet: 10
+        image: server_2022
+        ram_gb: 4
+        cpus: 2
+        domain: mint.local
+        dns_domain: dc01
+        password: r0b1YS-sDenAm_u8eROl
+      srv01:
+        name: CONTROLROOM
+        last_octet: 21
+        image: server_2022
+        ram_gb: 4
+        cpus: 2
+        domain: mint.local
+        dns_domain: dc01
+        password: U5SOLG-zlSfrj_Tn97ow
+      lx01:
+        name: LOBBY
+        last_octet: 31
+        image: ubuntu_2404
+        ram_gb: 2
+        cpus: 2
+        domain: mint.local
+        password: vWu7Ph-rdEDG4_8WheJy
+
+# Extension machines (extensions/<ext>). Only the providers listed here are generated.
+extensions:
+  hoad-kali:
+    name: KALI
+    last_octet: 99
+    ram_gb: 4
+    cpus: 2
+    ssh_port: 2299
+    ludus_template: kali-x64-desktop-template
+    # Vagrant box, no fixed version (rolling release)
+    vagrant_box: kalilinux/rolling
+    # Login per provider (GOAD does not domain-join it)
+    users:
+      ludus: kali
+      vagrant: vagrant

@@ -11,10 +11,6 @@ The portal source code lives in `web/schooltrip` of the HOAD repository. `instal
 
 Software is downloaded from its official source, in a pinned version, and checked against its SHA-256 (see `data/config.json`).
 
-Install:
+Since HOAD 2026.12.3 the webs install with the lab: `install.sh` adds `hoad-web.yml`, which runs this extension's playbook, at the end of the `HOAD` and `HOAD-Light` playbook lists. You do not need `-e hoad-web` any more.
 
-```bash
-./goad.sh -t install -l HOAD -p ludus -e hoad-web
-```
-
-or, on an existing instance, `install_extension hoad-web` from the GOAD console.
+The extension stays for instances made with an older HOAD: from the GOAD console, `install_extension hoad-web`. It works on every provider (the `providers/` folders only tell GOAD so, because it adds no machine).

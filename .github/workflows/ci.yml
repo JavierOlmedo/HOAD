@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # GOAD commit HOAD is tested with (keep in step with GOAD_TESTED_COMMIT in install.sh)
+  GOAD_COMMIT: 74af01eb9916e524557b3e73f390cb670f403ea1
+
+jobs:
+  files:
+    name: Provider files, JSON, YAML and install.sh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install pyyaml jinja2
+
+      - name: Provider files match tools/machines.yml
+        run: python tools/gen_providers.py --check
+
+      - name: JSON files parse
+        # the ADCS templates under files/ are UTF-16 exports, read as they are by the lab
+        run: |
+          git ls-files '*.json' | grep -v '/files/.*/templates/' | while read -r f; do
+            python -m json.tool "$f" > /dev/null || { echo "::error file=$f::invalid JSON"; exit 1; }
+          done
+
+      - name: YAML files parse
+        run: |
+          python - <<'EOF'
+          import subprocess, sys, yaml
+          bad = 0
+          for f in subprocess.check_output(["git", "ls-files", "*.yml", "*.yaml"], text=True).split():
+              try:
+                  list(yaml.safe_load_all(open(f, encoding="utf-8")))
+              except yaml.YAMLError as e:
+                  print(f"::error file={f}::{e}")
+                  bad += 1
+          sys.exit(1 if bad else 0)
+          EOF
+
+      - name: shellcheck install.sh
+        run: shellcheck install.sh
+
+  ansible:
+    name: Ansible syntax check against GOAD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: GOAD at the tested commit, with HOAD installed
+        run: |
+          git clone --filter=blob:none https://github.com/Orange-Cyberdefense/GOAD.git "$RUNNER_TEMP/GOAD"
+          git -C "$RUNNER_TEMP/GOAD" checkout --quiet "$GOAD_COMMIT"
+          ./install.sh "$RUNNER_TEMP/GOAD"
+
+      - name: Ansible and the GOAD collections
+        run: |
+          pip install ansible-core==2.18.0 pywinrm
+          ansible-galaxy install -r "$RUNNER_TEMP/GOAD/ansible/requirements_311.yml"
+
+      - name: Syntax check of the HOAD playbooks
+        working-directory: ${{ runner.temp }}/GOAD/ansible
+        run: |
+          for lab in HOAD HOAD-Light; do
+            for playbook in hoad-enroll_linux.yml hoad-web.yml hoad-verify.yml; do
+              echo "== $lab $playbook"
+              ansible-playbook --syntax-check \
+                -i "../ad/$lab/data/inventory" \
+                -i "../ad/$lab/providers/ludus/inventory" \
+                "$playbook"
+            done
+          done
+
+  portal:
+    name: School Trip Visits portal builds
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/schooltrip
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # the portal pins a vulnerable Next.js on purpose (it is part of the lab): no audit here
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build

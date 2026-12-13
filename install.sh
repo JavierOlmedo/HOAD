@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
 # HOAD - Heist of Active Directory
-# Installs the HOAD labs and the hoad-web extension into a GOAD clone.
+# Installs the HOAD labs, with their webs, into a GOAD clone.
 #
 #   ./install.sh /path/to/GOAD
 #
 # What it does:
-#   - copies ad/HOAD and ad/HOAD-Light to <GOAD>/ad/
+#   - copies ad/HOAD and ad/HOAD-Light to <GOAD>/ad/ (every GOAD provider)
 #   - copies extensions/hoad-web to <GOAD>/extensions/ with the portal source from web/schooltrip
-#   - copies extensions/hoad-kali (optional Kali in VLAN 10) to <GOAD>/extensions/
-#   - copies ansible/hoad-enroll_linux.yml to <GOAD>/ansible/
+#   - copies extensions/hoad-kali (optional Kali in the lab network) to <GOAD>/extensions/
+#   - copies ansible/hoad-enroll_linux.yml and ansible/hoad-verify.yml to <GOAD>/ansible/
+#   - writes <GOAD>/ansible/hoad-web.yml, so the webs install with the lab
 #   - adds the HOAD and HOAD-Light playbook lists to <GOAD>/playbooks.yml
 #
 # It can be run again: the previous HOAD files and playbook lists are replaced.
 
 set -euo pipefail
 
-HOAD_VERSION="2026.12.2"
+HOAD_VERSION="2026.12.3"
+# GOAD commit this HOAD version was tested with (a newer GOAD usually works too)
+GOAD_TESTED_COMMIT="74af01e"
 HOAD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
@@ -35,6 +38,14 @@ done
 
 echo "[*] HOAD $HOAD_VERSION -> $GOAD_DIR"
 
+GOAD_COMMIT="$(git -C "$GOAD_DIR" rev-parse --short=7 HEAD 2>/dev/null || true)"
+if [ -z "$GOAD_COMMIT" ]; then
+    echo "[!] Could not read the GOAD commit (not a git clone?). HOAD $HOAD_VERSION was tested with GOAD $GOAD_TESTED_COMMIT"
+elif [ "$GOAD_COMMIT" != "$GOAD_TESTED_COMMIT" ]; then
+    echo "[!] GOAD is at $GOAD_COMMIT; HOAD $HOAD_VERSION was tested with $GOAD_TESTED_COMMIT."
+    echo "    It usually works. If the install fails: git -C $GOAD_DIR checkout $GOAD_TESTED_COMMIT"
+fi
+
 # --- labs ---------------------------------------------------------------------
 for lab in HOAD HOAD-Light; do
     rm -rf "${GOAD_DIR:?}/ad/$lab"
@@ -47,7 +58,7 @@ for ext in hoad-web hoad-kali; do
     rm -rf "${GOAD_DIR:?}/extensions/$ext"
     cp -R "$HOAD_DIR/extensions/$ext" "$GOAD_DIR/extensions/$ext"
 done
-echo "[+] extension hoad-kali (optional Kali in VLAN 10)"
+echo "[+] extension hoad-kali (optional Kali in the lab network)"
 mkdir -p "$GOAD_DIR/extensions/hoad-web/files"
 tar -C "$HOAD_DIR/web" -cf - \
     --exclude=node_modules --exclude=.next --exclude='.env*' \
@@ -55,8 +66,20 @@ tar -C "$HOAD_DIR/web" -cf - \
 echo "[+] extension hoad-web (portal source from web/schooltrip)"
 
 # --- playbooks ----------------------------------------------------------------
-cp "$HOAD_DIR/ansible/hoad-enroll_linux.yml" "$GOAD_DIR/ansible/hoad-enroll_linux.yml"
-echo "[+] ansible/hoad-enroll_linux.yml"
+for playbook in hoad-enroll_linux.yml hoad-verify.yml; do
+    cp "$HOAD_DIR/ansible/$playbook" "$GOAD_DIR/ansible/$playbook"
+    echo "[+] ansible/$playbook"
+done
+
+# The webs are part of the lab: without them the chain breaks. The playbook is the
+# hoad-web extension's, so existing instances can still use install_extension hoad-web.
+cat > "$GOAD_DIR/ansible/hoad-web.yml" <<'EOF'
+---
+# HOAD webs (School Trip Visits portal and Mint Git), installed with the lab.
+# Written by HOAD install.sh: the playbook lives in extensions/hoad-web.
+- import_playbook: "../extensions/hoad-web/ansible/install.yml"
+EOF
+echo "[+] ansible/hoad-web.yml"
 
 PLAYBOOKS="$GOAD_DIR/playbooks.yml"
 TMP="$(mktemp)"
@@ -84,6 +107,8 @@ hoad_list() {
   # ACLs after vulnerabilities.yml: the RedJumpsuit template must exist first
   - ad-acl.yml
   - reboot.yml
+  # webs last, on the finished domain (the order tested with the hoad-web extension)
+  - hoad-web.yml
 EOF
 }
 
@@ -103,20 +128,26 @@ echo "[+] playbooks.yml (backup in playbooks.yml.hoad.bak)"
 
 cat <<EOF
 
-[*] Done. Next steps on the Ludus server:
+[*] Done. Next steps (provider: ludus, virtualbox, vmware, vmware_esxi, proxmox, aws or azure):
 
     cd $GOAD_DIR
-    ./goad.sh -t install -l HOAD -p ludus -e hoad-web
+    ./goad.sh -t install -l HOAD -p <provider>
 
     or HOAD-Light (only The Mint):
 
-    ./goad.sh -t install -l HOAD-Light -p ludus -e hoad-web
+    ./goad.sh -t install -l HOAD-Light -p <provider>
 
-    On an instance that already exists, from the GOAD console:
+    The webs install with the lab. When it ends, check the lab from the GOAD console
+    (load <instance>), read-only:
+
+    provision hoad-verify.yml
+
+    On an instance made with HOAD 2026.12.2 or older, add the webs with:
 
     install_extension hoad-web
 
-    Optional Kali inside VLAN 10 (4 GB more, see extensions/hoad-kali/README.md):
+    Optional Kali inside the lab network (ludus, virtualbox and vmware;
+    4 GB more, see extensions/hoad-kali/README.md):
 
     install_extension hoad-kali
 EOF

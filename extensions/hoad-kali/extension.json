@@ -8,5 +8,5 @@
         "HOAD",
         "HOAD-Light"
     ],
-    "impact": "Adds a Kali desktop VM (4 GB RAM) in VLAN 10. Fits with HOAD-Light on a 19 GB server, not with the full HOAD lab."
+    "impact": "Adds a Kali VM (4 GB RAM) in VLAN 10 on Ludus (Kali desktop template), VirtualBox and VMware (kalilinux/rolling box, 2 vCPU). Not available on Proxmox, AWS, Azure or ESXi. Fits with HOAD-Light on a 19 GB Ludus server, not with the full HOAD lab."
 }

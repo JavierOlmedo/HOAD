@@ -5,7 +5,7 @@
 **Un laboratorio de Active Directory vulnerable a propósito, inspirado en la serie *La Casa de Papel*.**
 Monos rojos, máscaras de Dalí y dos golpes: primero la Fábrica (The Mint) y después el Banco (The Bank).
 
-HOAD es una capa sobre [GOAD](https://github.com/Orange-Cyberdefense/GOAD) (Game of Active Directory): añade dos laboratorios y dos extensiones (una de ellas opcional), y el despliegue lo hace GOAD.
+HOAD es una capa sobre [GOAD](https://github.com/Orange-Cyberdefense/GOAD) (Game of Active Directory): añade dos laboratorios y dos extensiones (una de ellas opcional), y el despliegue lo hace GOAD, en cualquiera de sus proveedores.
 
 Todo lo que hay dentro del laboratorio está en inglés, con los nombres de la serie.
 
@@ -13,7 +13,7 @@ Todo lo que hay dentro del laboratorio está en inglés, con los nombres de la s
 
 📖 **Writeup:** hay un writeup público del atraco completo en hackpuntes — [Español](https://hackpuntes.com/es/posts/labs/hoad/) · [English](https://hackpuntes.com/posts/labs/hoad/).
 
-> **Versión 2026.12.2.** El laboratorio `HOAD` completo, `HOAD-Light` y la extensión opcional `hoad-kali` se han desplegado y probado en Ludus (el writeup está enlazado arriba). La cadena completa está detonada de principio a fin, incluido el RCE del hook de Mint Git en CONTROLROOM (CVE-2026-60004), comprobado en Windows.
+> **Versión 2026.12.3.** HOAD trae ya los ficheros de todos los proveedores de GOAD: Ludus, VMware Workstation, VirtualBox, VMware ESXi, Proxmox, AWS y Azure. En Ludus están probados el laboratorio `HOAD` completo, `HOAD-Light` y la extensión opcional `hoad-kali`, y la cadena completa está detonada de principio a fin, incluido el RCE del hook de Mint Git en CONTROLROOM (CVE-2026-60004). El estado de los demás está en [Proveedores](#proveedores).
 
 ## El plan
 
@@ -41,9 +41,9 @@ Como en GOAD, en cada fase hay más de un camino.
 
 | Máquina | Sistema | Dominio | Papel |
 |---|---|---|---|
-| PRINTROOM | Windows Server 2022 | mint.local | Controlador de dominio de la Fábrica |
-| CONTROLROOM | Windows Server 2022 | mint.local | Servicios de certificados, base de datos de nóminas y el servidor Git interno |
-| LOBBY | Debian 12 | mint.local | Portal web de visitas |
+| PRINTROOM | Windows Server 2022 (2019 fuera de Ludus) | mint.local | Controlador de dominio de la Fábrica |
+| CONTROLROOM | Windows Server 2022 (2019 fuera de Ludus) | mint.local | Servicios de certificados, base de datos de nóminas y el servidor Git interno |
+| LOBBY | Debian 12 (Ubuntu 24.04 fuera de Ludus) | mint.local | Portal web de visitas |
 | GOLDVAULT | Windows Server 2025 | bank.local | Controlador de dominio del Banco |
 
 | Laboratorio | Máquinas | RAM (aprox.) |
@@ -51,14 +51,29 @@ Como en GOAD, en cada fase hay más de un camino.
 | `HOAD` | PRINTROOM, CONTROLROOM, LOBBY, GOLDVAULT | 15 GB |
 | `HOAD-Light` | PRINTROOM, CONTROLROOM, LOBBY (solo la Fábrica) | 11 GB |
 
+## Proveedores
+
+HOAD funciona en todos los proveedores de GOAD. GOAD crea las máquinas con las imágenes que ya publica para cada uno, así que no necesitas nada más que tener GOAD funcionando con tu proveedor.
+
+| Proveedor | Estado | Imágenes |
+|---|---|---|
+| Ludus | Probado de principio a fin | Plantillas `win2022-server-x64-template`, `win2025-server-x64-tpm-template` y `debian-12-x64-server-template` |
+| VMware Workstation | Sin probar todavía | Las cajas de Vagrant de GOAD (Windows Server 2019 y 2025) y `bento/ubuntu-24.04` |
+| VirtualBox | Sin probar todavía | Las mismas cajas que VMware Workstation |
+| VMware ESXi | Sin probar todavía | Las mismas cajas que VMware Workstation |
+| Proxmox | Sin probar todavía | Las plantillas de GOAD `WinServer2019_x64`, `WinServer2025_x64` y `Ubuntu_2404_x64` |
+| AWS | Sin probar todavía | Windows Server 2019 y 2025, Ubuntu 24.04 |
+| Azure | Sin probar todavía | Windows Server 2019 y 2025, Ubuntu 24.04 |
+
+GOAD no tiene imagen de Windows Server 2022, así que fuera de Ludus PRINTROOM y CONTROLROOM llevan Windows Server 2019, y LOBBY lleva Ubuntu 24.04 en lugar de Debian 12. El camino principal solo usa configuraciones, no una build concreta de Windows. Después de instalar, `hoad-verify.yml` comprueba que tu laboratorio ha quedado bien (ver [Instalación](#instalación)).
+
+En AWS y Azure la red de la nube no transporta multicast, así que allí no funcionan los caminos que envenenan LLMNR. El camino principal no los necesita.
+
 ## Requisitos
 
-- Un servidor [Ludus](https://docs.ludus.cloud/) con [GOAD](https://github.com/Orange-Cyberdefense/GOAD) instalado (guía de Ludus de GOAD).
-- Plantillas de Ludus: `win2022-server-x64-template`, `win2025-server-x64-tpm-template` y `debian-12-x64-server-template`.
-- Acceso a internet desde la range durante la instalación.
-- Tu propia máquina atacante conectada a la range por el túnel WireGuard de Ludus, como en GOAD (ver [Máquina atacante](#máquina-atacante)).
-
-De momento solo funciona en Ludus.
+- [GOAD](https://github.com/Orange-Cyberdefense/GOAD) funcionando con tu proveedor: sigue la guía de GOAD para él. En Ludus, las plantillas de la tabla de arriba.
+- Acceso a internet desde el laboratorio durante la instalación.
+- Tu propia máquina atacante con acceso a la red del laboratorio, como en GOAD (ver [Máquina atacante](#máquina-atacante)).
 
 ## Instalación
 
@@ -68,24 +83,39 @@ git clone https://github.com/JavierOlmedo/HOAD.git hoad
 ./hoad/install.sh ./GOAD
 
 cd GOAD
-./goad.sh -t install -l HOAD -p ludus -e hoad-web
+./goad.sh -t install -l HOAD -p ludus
 ```
 
-Con `-l HOAD-Light` se instala el laboratorio pequeño. `install.sh` copia los laboratorios, las extensiones `hoad-web` y `hoad-kali` y un playbook en tu GOAD, y añade las listas de playbooks de HOAD a `playbooks.yml` (deja una copia en `playbooks.yml.hoad.bak`). Se puede volver a ejecutar después de actualizar.
+Pon el proveedor con el que usas GOAD (`ludus`, `vmware`, `virtualbox`, `vmware_esxi`, `proxmox`, `aws` o `azure`), y `-l HOAD-Light` para el laboratorio pequeño. Las webs se instalan con el laboratorio.
+
+`install.sh` copia los laboratorios, las extensiones `hoad-web` y `hoad-kali` y los playbooks de HOAD en tu GOAD, y añade las listas de playbooks de HOAD a `playbooks.yml` (deja una copia en `playbooks.yml.hoad.bak`). Se puede volver a ejecutar después de actualizar. Está probado con el commit `74af01e` de GOAD y avisa si tu copia está en otro.
+
+Cuando termine la instalación, comprueba el laboratorio desde la consola de GOAD. Solo lee la configuración y no cambia nada:
+
+```text
+load <instancia>
+provision hoad-verify.yml
+```
+
+En una instancia creada con HOAD 2026.12.2 o anterior, añade las webs con `install_extension hoad-web`.
 
 Después de instalar, el fichero `C:\setup\hoad_cve_status.txt` de cada Windows dice qué caminos opcionales por CVE de Windows siguen abiertos con la build que has desplegado. El camino principal solo usa configuraciones que sobreviven a las actualizaciones de Windows.
 
 ## Máquina atacante
 
-HOAD no despliega ninguna máquina atacante. Como en GOAD, te conectas a la range con el túnel WireGuard de Ludus y atacas desde tu propia máquina.
+HOAD no despliega ninguna máquina atacante. Como en GOAD, atacas desde tu propia máquina:
 
-El túnel va enrutado, así que el tráfico que no sale del segmento de red local no te llega. Por eso, desde tu máquina no se puede envenenar la resolución de nombres por difusión (LLMNR y NBT-NS). La coerción y el relay necesitan que las máquinas del laboratorio lleguen a tu IP de WireGuard: en una range de Ludus por defecto llegan (probado en Ludus 1.11.5), salvo que hayas añadido reglas de red que lo bloqueen. Cuando una técnica tiene que hacerse dentro de la red del laboratorio (VLAN 10), tienes dos opciones:
+- **Ludus:** por el túnel WireGuard de Ludus (detalles abajo).
+- **VMware Workstation y VirtualBox:** desde una máquina en la red privada del laboratorio (`192.168.56.0/24` por defecto), como tu propio equipo o tu Kali conectada a esa red. Es el mismo segmento de red que el laboratorio, así que desde ahí sí se puede envenenar LLMNR.
+- **VMware ESXi, Proxmox, AWS y Azure:** por la vía que te da GOAD para entrar al laboratorio en ese proveedor (su VPN o su jumpbox).
+
+En Ludus el túnel va enrutado, así que el tráfico que no sale del segmento de red local no te llega. Por eso, desde tu máquina no se puede envenenar la resolución de nombres por difusión (LLMNR y NBT-NS). La coerción y el relay necesitan que las máquinas del laboratorio lleguen a tu IP de WireGuard: en una range de Ludus por defecto llegan (probado en Ludus 1.11.5), salvo que hayas añadido reglas de red que lo bloqueen. Cuando una técnica tiene que hacerse dentro de la red del laboratorio (VLAN 10), tienes dos opciones:
 
 - Hacerla desde una máquina del laboratorio que ya hayas tomado. Cada fase tiene más de un camino, así que estas técnicas nunca te dejan atascado.
-- Desplegar la extensión opcional `hoad-kali`: un escritorio Kali Linux dentro de la VLAN 10. Necesita unos 4 GB de RAM más, que caben con `HOAD-Light` en un servidor de 19 GB de RAM, pero no con `HOAD` completo. Más detalles en [extensions/hoad-kali/README.md](extensions/hoad-kali/README.md).
+- Desplegar la extensión opcional `hoad-kali`: un escritorio Kali Linux dentro de la red del laboratorio, en Ludus, VMware Workstation o VirtualBox. Necesita unos 4 GB de RAM más, que caben con `HOAD-Light` en un servidor de 19 GB de RAM, pero no con `HOAD` completo. Más detalles en [extensions/hoad-kali/README.md](extensions/hoad-kali/README.md).
 
 ```bash
-./goad.sh -t install -l HOAD-Light -p ludus -e hoad-web -e hoad-kali
+./goad.sh -t install -l HOAD-Light -p ludus -e hoad-kali
 ```
 
 En una instancia que ya existe, ejecuta `install_extension hoad-kali` desde la consola de GOAD.
