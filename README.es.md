@@ -13,7 +13,7 @@ Todo lo que hay dentro del laboratorio está en inglés, con los nombres de la s
 
 📖 **Writeup:** hay un writeup público del atraco completo en hackpuntes — [Español](https://hackpuntes.com/es/posts/labs/hoad/) · [English](https://hackpuntes.com/posts/labs/hoad/).
 
-> **Versión 2026.12.3.** HOAD trae ya los ficheros de todos los proveedores de GOAD: Ludus, VMware Workstation, VirtualBox, VMware ESXi, Proxmox, AWS y Azure. En Ludus están probados el laboratorio `HOAD` completo, `HOAD-Light` y la extensión opcional `hoad-kali`, y la cadena completa está detonada de principio a fin, incluido el RCE del hook de Mint Git en CONTROLROOM (CVE-2026-60004). El estado de los demás está en [Proveedores](#proveedores).
+> **Versión 2026.12.4.** HOAD trae los ficheros de todos los proveedores de GOAD: Ludus, VMware Workstation, VirtualBox, VMware ESXi, Proxmox, AWS y Azure. En Ludus están probados el laboratorio `HOAD` completo, `HOAD-Light` y la extensión opcional `hoad-kali`, y la cadena completa está detonada de principio a fin, incluido el RCE del hook de Mint Git en CONTROLROOM (CVE-2026-60004). El estado de los demás está en [Proveedores](#proveedores).
 
 ## El plan
 
@@ -53,7 +53,7 @@ Como en GOAD, en cada fase hay más de un camino.
 
 ## Proveedores
 
-HOAD funciona en todos los proveedores de GOAD. GOAD crea las máquinas con las imágenes que ya publica para cada uno, así que no necesitas nada más que tener GOAD funcionando con tu proveedor.
+HOAD trae los ficheros para todos los proveedores de GOAD. Por ahora solo se ha desplegado en Ludus: en los demás está comprobada la sintaxis, no el despliegue. GOAD crea las máquinas con las imágenes que ya publica para cada uno, así que no necesitas nada más que tener GOAD funcionando con tu proveedor.
 
 | Proveedor | Estado | Imágenes |
 |---|---|---|

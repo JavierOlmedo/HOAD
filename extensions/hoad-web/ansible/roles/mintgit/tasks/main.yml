@@ -168,6 +168,7 @@
     url_username: "{{ git.admin_user }}"
     url_password: "{{ git.admin_password }}"
     force_basic_auth: yes
+    return_content: yes
     status_code: [200, 404]
   register: mapdrives
 
@@ -185,6 +186,7 @@
   register: mapdrives_v1
   when: mapdrives.status_code == 404
 
+# Also when an earlier run stopped between the two versions: the first one is still the current one
 - name: Second version of the drive mapping script
   ansible.windows.win_uri:
     url: "{{ gitea_api }}/repos/{{ git.organisation }}/printroom-scripts/contents/deploy/map-drives.ps1"
@@ -193,6 +195,8 @@
     url_password: "{{ git.admin_password }}"
     force_basic_auth: yes
     content_type: application/json
-    body: "{{ {'content': lookup('file', 'seed/printroom-scripts/deploy/map-drives.ps1') | b64encode, 'sha': mapdrives_v1.json.content.sha, 'message': 'Ask for the credentials instead of storing them', 'branch': 'main', 'author': {'name': 'it.support', 'email': 'it.support@mint.local'}} | to_json }}"
+    body: "{{ {'content': lookup('file', 'seed/printroom-scripts/deploy/map-drives.ps1') | b64encode, 'sha': (mapdrives_v1.json.content.sha if mapdrives.status_code == 404 else mapdrives.json.sha), 'message': 'Ask for the credentials instead of storing them', 'branch': 'main', 'author': {'name': 'it.support', 'email': 'it.support@mint.local'}} | to_json }}"
     status_code: [200]
-  when: mapdrives.status_code == 404
+  vars:
+    first_version: "{{ lookup('template', 'map-drives-v1.ps1.j2') | b64encode }}"
+  when: mapdrives.status_code == 404 or (mapdrives.json.content | replace('\n', '')) == first_version

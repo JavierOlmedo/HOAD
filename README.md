@@ -11,7 +11,7 @@ HOAD is a layer on top of [GOAD](https://github.com/Orange-Cyberdefense/GOAD) (G
 
 📖 **Walkthrough:** a full public writeup of the heist is on hackpuntes — [English](https://hackpuntes.com/posts/labs/hoad/) · [Español](https://hackpuntes.com/es/posts/labs/hoad/).
 
-> **Version 2026.12.3.** HOAD now ships the files for every GOAD provider: Ludus, VMware Workstation, VirtualBox, VMware ESXi, Proxmox, AWS and Azure. On Ludus the full `HOAD` lab, `HOAD-Light` and the optional `hoad-kali` extension are tested and the full chain is detonated end to end, including the Mint Git hook RCE on CONTROLROOM (CVE-2026-60004). See [Providers](#providers) for the others.
+> **Version 2026.12.4.** HOAD ships the files for every GOAD provider: Ludus, VMware Workstation, VirtualBox, VMware ESXi, Proxmox, AWS and Azure. On Ludus the full `HOAD` lab, `HOAD-Light` and the optional `hoad-kali` extension are tested and the full chain is detonated end to end, including the Mint Git hook RCE on CONTROLROOM (CVE-2026-60004). See [Providers](#providers) for the others.
 
 ## The plan
 
@@ -51,7 +51,7 @@ As in GOAD, there is more than one way to get through each phase.
 
 ## Providers
 
-HOAD runs on every GOAD provider. GOAD creates the machines with the images it already publishes for each one, so you need nothing beyond a working GOAD setup for your provider.
+HOAD ships the files for every GOAD provider. So far it has only been deployed on Ludus: the others are checked for syntax, not deployed yet. GOAD creates the machines with the images it already publishes for each one, so you need nothing beyond a working GOAD setup for your provider.
 
 | Provider | Status | Images |
 |---|---|---|

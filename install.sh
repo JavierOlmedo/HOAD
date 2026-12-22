@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-HOAD_VERSION="2026.12.3"
+HOAD_VERSION="2026.12.4"
 # GOAD commit this HOAD version was tested with (a newer GOAD usually works too)
 GOAD_TESTED_COMMIT="74af01e"
 HOAD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -82,11 +82,22 @@ EOF
 echo "[+] ansible/hoad-web.yml"
 
 PLAYBOOKS="$GOAD_DIR/playbooks.yml"
+if [ "$(grep -c '^# >>> HOAD' "$PLAYBOOKS")" != "$(grep -c '^# <<< HOAD' "$PLAYBOOKS")" ]; then
+    echo "[-] The HOAD block of $PLAYBOOKS is damaged (a marker is missing). Fix or restore the file and try again, for example:"
+    echo "    git -C $GOAD_DIR checkout playbooks.yml"
+    exit 1
+fi
 TMP="$(mktemp)"
 # drop a previous HOAD block, then append the current one
 awk '/^# >>> HOAD/{skip=1} !skip{print} /^# <<< HOAD/{skip=0}' "$PLAYBOOKS" > "$TMP"
 # make sure the file ends with a newline before appending
 [ -z "$(tail -c1 "$TMP")" ] || echo >> "$TMP"
+# the backup never has HOAD in it, however many times this script runs
+if grep -q '^# >>> HOAD' "$PLAYBOOKS"; then
+    cp "$TMP" "$PLAYBOOKS.hoad.bak"
+else
+    cp "$PLAYBOOKS" "$PLAYBOOKS.hoad.bak"
+fi
 
 hoad_list() {
     cat <<'EOF'
@@ -122,7 +133,6 @@ EOF
     echo "# <<< HOAD"
 } >> "$TMP"
 
-cp "$PLAYBOOKS" "$PLAYBOOKS.hoad.bak"
 cat "$TMP" > "$PLAYBOOKS" && rm -f "$TMP"   # keep the permissions of playbooks.yml
 echo "[+] playbooks.yml (backup in playbooks.yml.hoad.bak)"
 

@@ -18,7 +18,7 @@ Broadcast and multicast traffic (LLMNR, NBT-NS) does not cross the Ludus router,
 
 The Ludus Kali template ships core only, so the extension installs a focused attack toolset with `apt`: `responder`, `python3-impacket`, `impacket-scripts`, `netexec`, `certipy-ad`, `bloodyad`, `bloodhound.py`, `python3-ldap3`, `krb5-user`, `smbclient`, `hashcat`, `john`, `nmap` and `wordlists`. That is enough to walk the whole HOAD chain from inside the VLAN. For the full Kali toolset, run `sudo apt install kali-linux-default` on the box.
 
-The range DNS must resolve the internet for this to work; HOAD already points the router's AdGuard at a reachable upstream.
+The lab DNS must resolve the internet for this to work. On Ludus that is the AdGuard of the range router, which HOAD does not change: if your network blocks its upstream DNS server, set another one in AdGuard.
 
 ## Resources
 

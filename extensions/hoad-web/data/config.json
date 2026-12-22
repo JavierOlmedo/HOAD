@@ -3,6 +3,7 @@
         "hoad_web" : {
             "schooltrip" : {
                 "node_version" : "22.24.0",
+                "node_sha256" : "d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2",
                 "app_dir" : "/opt/schooltrip",
                 "port" : 3000,
                 "server_names" : ["visits.mint.local", "lobby.mint.local"],

@@ -28,6 +28,12 @@ jobs:
       - name: Provider files match tools/machines.yml
         run: python tools/gen_providers.py --check
 
+      - name: HOAD-Light matches HOAD
+        run: python tools/gen_light.py --check
+
+      - name: Same version and GOAD commit everywhere
+        run: python tools/check_versions.py
+
       - name: JSON files parse
         # the ADCS templates under files/ are UTF-16 exports, read as they are by the lab
         run: |
@@ -67,6 +73,16 @@ jobs:
           git clone --filter=blob:none https://github.com/Orange-Cyberdefense/GOAD.git "$RUNNER_TEMP/GOAD"
           git -C "$RUNNER_TEMP/GOAD" checkout --quiet "$GOAD_COMMIT"
           ./install.sh "$RUNNER_TEMP/GOAD"
+
+      - name: install.sh can run again and the backup stays clean
+        working-directory: ${{ runner.temp }}/GOAD
+        run: |
+          cp playbooks.yml first.yml
+          "$GITHUB_WORKSPACE/install.sh" "$PWD" > /dev/null
+          cmp first.yml playbooks.yml
+          # awk 1: GOAD's file has no newline at the end, the backup may have it
+          git show HEAD:playbooks.yml | awk 1 | cmp - <(awk 1 playbooks.yml.hoad.bak)
+          rm first.yml
 
       - name: Ansible and the GOAD collections
         run: |

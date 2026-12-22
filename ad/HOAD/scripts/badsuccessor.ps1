@@ -7,7 +7,7 @@ Import-Module ActiveDirectory
 $cv    = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 $build = [int]$cv.CurrentBuildNumber
 $ubr   = [int]$cv.UBR
-$fixed = 4946   # first fixed build: 10.0.26100.4946 (NVD)
+$fixed = 4851   # first fixed build: 10.0.26100.4851 (NVD, hotpatch; the monthly update is 4946)
 $ou    = "OU=Vault,DC=bank,DC=local"
 $log   = "C:\setup\hoad_badsuccessor.txt"
 

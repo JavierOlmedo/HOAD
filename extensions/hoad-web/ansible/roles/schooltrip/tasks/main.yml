@@ -40,7 +40,7 @@
   get_url:
     url: "https://nodejs.org/dist/v{{ web.node_version }}/node-v{{ web.node_version }}-linux-x64.tar.xz"
     dest: "/opt/node-v{{ web.node_version }}-linux-x64.tar.xz"
-    checksum: "sha256:https://nodejs.org/dist/v{{ web.node_version }}/SHASUMS256.txt"
+    checksum: "sha256:{{ web.node_sha256 }}"
     mode: "0644"
 
 - name: Extract Node.js

@@ -8,7 +8,8 @@
 #   Nothing is changed on the machines, no certificate is requested and nobody logs in
 #   as a lab user. Windows checks run with the same administration account GOAD uses
 #   (<domain>\administrator, from the lab data). The only exceptions are the MSSQL
-#   queries, which run as the SQL service account exactly as the GOAD installer does.
+#   queries, which run as the SQL service account exactly as the GOAD installer does, and
+#   the history of one Mint Git file, read through its API with the Gitea administrator.
 #
 # Which machines
 #   HOAD: dc01 (PRINTROOM), srv01 (CONTROLROOM), dc02 (GOLDVAULT), lx01 (LOBBY).
@@ -106,7 +107,14 @@
         'templates': lab.hosts[dict_key].vulns_vars.adcs_templates | default({}),
         'scripts': lab.hosts[dict_key].scripts | default([]),
         'computers': comps,
-        'aliases': aliases
+        'aliases': aliases,
+        'laps': {
+          'path': dom.laps_path | default(''),
+          'readers': dom.laps_readers | default([]),
+          'computers': lab.hosts.items() | selectattr('0', 'in', groups['all']) | map(attribute='1')
+                       | selectattr('domain', 'equalto', domain) | selectattr('use_laps', 'defined') | selectattr('use_laps')
+                       | map(attribute='hostname') | list
+        }
       } | to_json | b64encode -}}
   tasks:
     - name: Domain controller content against the lab data
@@ -268,6 +276,48 @@
                   }
               }
 
+              # ---- GenericWrite on a computer account is only useful with another machine account
+              if (@($d.acls.PSObject.Properties | Where-Object { ([string]$_.Value.to).EndsWith('$') }).Count -gt 0) {
+                  Check "${lbl}: machine accounts a user can add" {
+                      $q = (Get-ADObject -Identity (Get-ADDomain).DistinguishedName -Properties 'ms-DS-MachineAccountQuota').'ms-DS-MachineAccountQuota'
+                      @{ ok = ([int]$q -gt 0); detail = "ms-DS-MachineAccountQuota is '$q', expected more than 0" }
+                  }
+              }
+
+              # ---- LAPS: stored passwords and who can read them (the password is never printed)
+              if (@($d.laps.computers).Count -gt 0) {
+                  foreach ($cn in @($d.laps.computers)) {
+                      Check "${lbl}: LAPS password of $cn" {
+                          $o = Get-ADComputer -Filter "Name -eq '$cn'" -Properties 'ms-Mcs-AdmPwd'
+                          if (-not $o) { return @{ ok = $false; detail = 'computer account missing' } }
+                          $bad = @()
+                          if (-not $o.'ms-Mcs-AdmPwd') { $bad += 'no password stored' }
+                          if (-not $o.DistinguishedName.EndsWith(",$($d.laps.path)", [System.StringComparison]::OrdinalIgnoreCase)) { $bad += "not in $($d.laps.path)" }
+                          Res $bad
+                      }
+                  }
+                  foreach ($rd in @($d.laps.readers)) {
+                      Check "${lbl}: LAPS readers include $rd" {
+                          $schema = (Get-ADRootDSE).schemaNamingContext
+                          $at = Get-ADObject -SearchBase $schema -LDAPFilter '(lDAPDisplayName=ms-Mcs-AdmPwd)' -Properties schemaIDGUID
+                          if (-not $at) { return @{ ok = $false; detail = 'LAPS schema missing' } }
+                          $guid = [guid]$at.schemaIDGUID
+                          $who = Get-ADObject -Filter "SamAccountName -eq '$rd'" -Properties objectSid
+                          if (-not $who) { return @{ ok = $false; detail = 'principal not found' } }
+                          # both rights are needed, in one entry or in two
+                          $need = [int][System.DirectoryServices.ActiveDirectoryRights]'ReadProperty, ExtendedRight'
+                          $have = 0
+                          $acl = Get-Acl -Path "AD:\$($d.laps.path)"
+                          foreach ($r in $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])) {
+                              if ($r.AccessControlType -eq 'Allow' -and $r.IdentityReference.Value -eq $who.objectSid.Value -and $r.ObjectType -eq $guid) {
+                                  $have = $have -bor [int]$r.ActiveDirectoryRights
+                              }
+                          }
+                          @{ ok = (($have -band $need) -eq $need); detail = "no right to read the passwords in $($d.laps.path)" }
+                      }
+                  }
+              }
+
               # ---- certificate templates and their publication on the CA
               foreach ($p in $d.templates.PSObject.Properties) {
                   $tn = $p.Value.template_name
@@ -299,6 +349,15 @@
                                    ForEach-Object { $_.certificateTemplates })
                           if ($pub -notcontains $tn) { $bad += 'not published on the CA' }
                       }
+                      # GOAD lets Domain Users enroll in every template it creates
+                      $du = "$((Get-ADDomain).DomainSID.Value)-513"
+                      $enroll = [guid]'0e10c968-78fb-11d2-90d4-00c04f79dc55'
+                      $acl = Get-Acl -Path "AD:\$($o.DistinguishedName)"
+                      $can = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) | Where-Object {
+                          $_.AccessControlType -eq 'Allow' -and $_.IdentityReference.Value -eq $du -and
+                          $_.ObjectType -eq $enroll -and ([string]$_.ActiveDirectoryRights -match 'ExtendedRight|GenericAll')
+                      })
+                      if ($can.Count -eq 0) { $bad += 'Domain Users cannot enroll' }
                       Res $bad
                   }
               }
@@ -544,6 +603,16 @@
                       # Principal.UserId may come with or without the NetBIOS domain: compare the account name
                       $got = [string]$o.Principal.UserId
                       if ($tu -and ((($got -split '\\')[-1]) -ine (($tu -split '\\')[-1]))) { $bad += "runs as $got, expected $tu" }
+                      if ([string]$o.Settings.ExecutionTimeLimit -eq 'PT0S') {
+                          # no time limit: a task that keeps a session open, it must be running now
+                          if ([string]$o.State -ne 'Running') { $bad += "state is $($o.State), expected Running" }
+                      } else {
+                          # periodic task: its own exit code does not matter, only that Windows can start it
+                          $res = [int64](Get-ScheduledTaskInfo -TaskName $tn).LastTaskResult
+                          if ($res -eq 267011) { $bad += 'has never run' }
+                          if ($res -eq 2147943726) { $bad += 'wrong user name or password (0x8007052E)' }
+                          if ($res -eq 2147943785) { $bad += 'the user cannot log on as a batch job (0x80070569)' }
+                      }
                       Res $bad
                   }
               }
@@ -604,6 +673,21 @@
           {{ ps_prelude }}
           $d = Get-Payload '{{ ca_payload }}'
           $lbl = $d.label
+          # Extended protection (EPA) of CertSrv: the closest <location> that sets it wins, and
+          # the IIS default is None. The file is read as XML, no IIS module needed.
+          function Get-Epa([string]$file) {
+              $xml = New-Object System.Xml.XmlDocument
+              $xml.Load($file)
+              foreach ($path in 'Default Web Site/CertSrv', 'Default Web Site', '') {
+                  $nodes = @($xml.SelectNodes('/configuration/location') | Where-Object { $_.GetAttribute('path') -ieq $path })
+                  if ($path -eq '') { $nodes += $xml.DocumentElement }
+                  foreach ($n in $nodes) {
+                      $e = $n.SelectSingleNode('system.webServer/security/authentication/windowsAuthentication/extendedProtection')
+                      if ($e -and $e.GetAttribute('tokenChecking')) { return $e.GetAttribute('tokenChecking') }
+                  }
+              }
+              'None'
+          }
           try {
               Check "${lbl}: certificate authority service" {
                   $s = Get-Service -Name CertSvc -ErrorAction SilentlyContinue
@@ -625,6 +709,10 @@
                           if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode } else { throw }
                       }
                       @{ ok = ($code -eq 401); detail = "answered $code, expected 401" }
+                  }
+                  Check "${lbl}: certificate web enrollment without extended protection" {
+                      $conf = Join-Path $env:windir 'System32\inetsrv\config\applicationHost.config'
+                      @{ ok = ((Get-Epa $conf) -eq 'None'); detail = "tokenChecking is $(Get-Epa $conf), expected None" }
                   }
               }
           } catch {
@@ -771,6 +859,9 @@
         'port': git.http_port,
         'version': git.gitea_version,
         'admin': git.admin_user,
+        'admin_password': git.admin_password,
+        'organisation': git.organisation,
+        'secret': lab.domains[domain].users['it.support'].password,
         'installer': git.git_installer
       } | to_json | b64encode -}}
   tasks:
@@ -809,6 +900,25 @@
               Check "${lbl}: Mint Git administrator account" {
                   $r = Invoke-RestMethod -Uri "http://localhost:$($d.port)/api/v1/users/$($d.admin)" -UseBasicParsing -TimeoutSec 30
                   @{ ok = ([string]$r.login -eq $d.admin); detail = 'administrator account not found' }
+              }
+              # The organisation is only visible to signed-in users, so this reads as the administrator
+              Check "${lbl}: Mint Git repository content" {
+                  $basic = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes("$($d.admin):$($d.admin_password)"))
+                  $h = @{ Authorization = "Basic $basic" }
+                  $repo = "http://localhost:$($d.port)/api/v1/repos/$($d.organisation)/printroom-scripts"
+                  $file = 'deploy/map-drives.ps1'
+                  $log = Invoke-RestMethod -Uri "$repo/commits?path=$file&limit=50" -Headers $h -UseBasicParsing -TimeoutSec 30
+                  $log = @($log)
+                  $text = {
+                      param([string]$ref)
+                      $c = Invoke-RestMethod -Uri "$repo/contents/${file}?ref=$ref" -Headers $h -UseBasicParsing -TimeoutSec 30
+                      [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$c.content))
+                  }
+                  $bad = @()
+                  if ($log.Count -lt 2) { $bad += "$($log.Count) commits, expected at least 2" }
+                  if (-not (& $text $log[-1].sha).Contains($d.secret)) { $bad += 'the first version differs from the lab data' }
+                  if ((& $text $log[0].sha).Contains($d.secret)) { $bad += 'the last version still has the first content' }
+                  Res $bad
               }
               Check "${lbl}: Git for Windows" {
                   @{ ok = (Test-Path -LiteralPath 'C:\Program Files\Git\cmd\git.exe'); detail = 'git.exe missing' }
