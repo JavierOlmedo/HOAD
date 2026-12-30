@@ -13,7 +13,7 @@ Todo lo que hay dentro del laboratorio está en inglés, con los nombres de la s
 
 📖 **Writeup:** hay un writeup público del atraco completo en hackpuntes — [Español](https://hackpuntes.com/es/posts/labs/hoad/) · [English](https://hackpuntes.com/posts/labs/hoad/).
 
-> **Versión 2026.12.4.** HOAD trae los ficheros de todos los proveedores de GOAD: Ludus, VMware Workstation, VirtualBox, VMware ESXi, Proxmox, AWS y Azure. En Ludus están probados el laboratorio `HOAD` completo, `HOAD-Light` y la extensión opcional `hoad-kali`, y la cadena completa está detonada de principio a fin, incluido el RCE del hook de Mint Git en CONTROLROOM (CVE-2026-60004). El estado de los demás está en [Proveedores](#proveedores).
+> **Versión 2026.12.5.** HOAD trae los ficheros de todos los proveedores de GOAD: Ludus, VMware Workstation, VirtualBox, VMware ESXi, Proxmox, AWS y Azure. En Ludus están probados el laboratorio `HOAD` completo, `HOAD-Light` y la extensión opcional `hoad-kali`, y la cadena completa está detonada de principio a fin, incluido el RCE del hook de Mint Git en CONTROLROOM (CVE-2026-60004). El estado de los demás está en [Proveedores](#proveedores).
 
 ## El plan
 
@@ -53,12 +53,12 @@ Como en GOAD, en cada fase hay más de un camino.
 
 ## Proveedores
 
-HOAD trae los ficheros para todos los proveedores de GOAD. Por ahora solo se ha desplegado en Ludus: en los demás está comprobada la sintaxis, no el despliegue. GOAD crea las máquinas con las imágenes que ya publica para cada uno, así que no necesitas nada más que tener GOAD funcionando con tu proveedor.
+HOAD trae los ficheros para todos los proveedores de GOAD. Está probado en Ludus, y [bl4ckarch](https://github.com/bl4ckarch) ha instalado `HOAD` y `HOAD-Light` en VMware Workstation. En los demás está comprobada la sintaxis, no el despliegue. GOAD crea las máquinas con las imágenes que ya publica para cada uno, así que no necesitas nada más que tener GOAD funcionando con tu proveedor.
 
 | Proveedor | Estado | Imágenes |
 |---|---|---|
 | Ludus | Probado de principio a fin | Plantillas `win2022-server-x64-template`, `win2025-server-x64-tpm-template` y `debian-12-x64-server-template` |
-| VMware Workstation | Sin probar todavía | Las cajas de Vagrant de GOAD (Windows Server 2019 y 2025) y `bento/ubuntu-24.04` |
+| VMware Workstation | `HOAD` y `HOAD-Light` instalados, `hoad-verify` 122 de 122 y 95 de 95. `HOAD` completo necesita el arreglo de los adaptadores de red de [GOAD #538](https://github.com/Orange-Cyberdefense/GOAD/pull/538), sin él falla `ad-parent_domain.yml` | Las cajas de Vagrant de GOAD (Windows Server 2019 y 2025) y `bento/ubuntu-24.04` |
 | VirtualBox | Sin probar todavía | Las mismas cajas que VMware Workstation |
 | VMware ESXi | Sin probar todavía | Las mismas cajas que VMware Workstation |
 | Proxmox | Sin probar todavía | Las plantillas de GOAD `WinServer2019_x64`, `WinServer2025_x64` y `Ubuntu_2404_x64` |
@@ -97,9 +97,28 @@ load <instancia>
 provision hoad-verify.yml
 ```
 
+En VMware Workstation, VirtualBox y VMware ESXi, ejecuta `disable_vagrant` desde la consola de GOAD antes de jugar: `vagrant/vagrant` es administrador en todas las máquinas. Después reinicia las máquinas desde el hipervisor, no con `start` y `stop` de GOAD, porque Vagrant ya no puede entrar.
+
 En una instancia creada con HOAD 2026.12.2 o anterior, añade las webs con `install_extension hoad-web`.
 
 Después de instalar, el fichero `C:\setup\hoad_cve_status.txt` de cada Windows dice qué caminos opcionales por CVE de Windows siguen abiertos con la build que has desplegado. El camino principal solo usa configuraciones que sobreviven a las actualizaciones de Windows.
+
+### CONTROLROOM no puede unirse al dominio en Ludus
+
+Si `ad-members.yml` falla porque el SID del dominio es idéntico al de la máquina, el sysprep ha fallado en las máquinas con Server 2022 y las dos se han quedado con el SID de la plantilla. Visto en Ludus 1.11.5 en diciembre de 2026: Microsoft Edge se actualiza solo en el primer arranque y deja un paquete que sysprep no acepta, y Ludus sigue sin dar ningún error. En `C:\Windows\System32\Sysprep\Panther\setuperr.log` aparece `0x3cf2`.
+
+Ludus 2.2.4 y posteriores quitan ese paquete y repiten el sysprep por su cuenta, así que actualiza Ludus si puedes. En una versión anterior, en CONTROLROOM, en PowerShell como `localuser`, quita el paquete y repite el sysprep. La máquina se reinicia:
+
+```powershell
+Get-AppxPackage Microsoft.MicrosoftEdge.Stable | Remove-AppxPackage
+C:\Windows\System32\Sysprep\sysprep.exe /generalize /quiet /reboot /oobe /unattend:C:\ludus\sysprep\oob-disable.xml
+```
+
+Cuando vuelva, continúa la instalación de la misma instancia:
+
+```bash
+./goad.sh -t install -i <instancia>
+```
 
 ## Máquina atacante
 

@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-HOAD_VERSION="2026.12.4"
+HOAD_VERSION="2026.12.5"
 # GOAD commit this HOAD version was tested with (a newer GOAD usually works too)
 GOAD_TESTED_COMMIT="74af01e"
 HOAD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -50,6 +50,12 @@ fi
 for lab in HOAD HOAD-Light; do
     rm -rf "${GOAD_DIR:?}/ad/$lab"
     cp -R "$HOAD_DIR/ad/$lab" "$GOAD_DIR/ad/$lab"
+    # HOAD sets a Debian 12 router for Ludus. If GOAD already sets one for every lab, a second
+    # "router:" block would be a duplicate key in the Ludus config: keep the first line and the VMs.
+    if grep -q '^router:' "$GOAD_DIR/template/provider/ludus/config.yml" 2>/dev/null; then
+        config="$GOAD_DIR/ad/$lab/providers/ludus/config.yml"
+        sed -n -i.tmp '1p;/^ludus:/,$p' "$config" && rm -f "$config.tmp"
+    fi
     echo "[+] lab $lab"
 done
 

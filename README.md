@@ -11,7 +11,7 @@ HOAD is a layer on top of [GOAD](https://github.com/Orange-Cyberdefense/GOAD) (G
 
 📖 **Walkthrough:** a full public writeup of the heist is on hackpuntes — [English](https://hackpuntes.com/posts/labs/hoad/) · [Español](https://hackpuntes.com/es/posts/labs/hoad/).
 
-> **Version 2026.12.4.** HOAD ships the files for every GOAD provider: Ludus, VMware Workstation, VirtualBox, VMware ESXi, Proxmox, AWS and Azure. On Ludus the full `HOAD` lab, `HOAD-Light` and the optional `hoad-kali` extension are tested and the full chain is detonated end to end, including the Mint Git hook RCE on CONTROLROOM (CVE-2026-60004). See [Providers](#providers) for the others.
+> **Version 2026.12.5.** HOAD ships the files for every GOAD provider: Ludus, VMware Workstation, VirtualBox, VMware ESXi, Proxmox, AWS and Azure. On Ludus the full `HOAD` lab, `HOAD-Light` and the optional `hoad-kali` extension are tested and the full chain is detonated end to end, including the Mint Git hook RCE on CONTROLROOM (CVE-2026-60004). See [Providers](#providers) for the others.
 
 ## The plan
 
@@ -51,12 +51,12 @@ As in GOAD, there is more than one way to get through each phase.
 
 ## Providers
 
-HOAD ships the files for every GOAD provider. So far it has only been deployed on Ludus: the others are checked for syntax, not deployed yet. GOAD creates the machines with the images it already publishes for each one, so you need nothing beyond a working GOAD setup for your provider.
+HOAD ships the files for every GOAD provider. It is tested on Ludus, and [bl4ckarch](https://github.com/bl4ckarch) installed `HOAD` and `HOAD-Light` on VMware Workstation. The others are checked for syntax, not deployed yet. GOAD creates the machines with the images it already publishes for each one, so you need nothing beyond a working GOAD setup for your provider.
 
 | Provider | Status | Images |
 |---|---|---|
 | Ludus | Tested end to end | Templates `win2022-server-x64-template`, `win2025-server-x64-tpm-template` and `debian-12-x64-server-template` |
-| VMware Workstation | Not tested yet | GOAD's Vagrant boxes (Windows Server 2019 and 2025) and `bento/ubuntu-24.04` |
+| VMware Workstation | `HOAD` and `HOAD-Light` installed, `hoad-verify` 122 of 122 and 95 of 95. Full `HOAD` needs the network adapter fix of [GOAD #538](https://github.com/Orange-Cyberdefense/GOAD/pull/538), without it `ad-parent_domain.yml` fails | GOAD's Vagrant boxes (Windows Server 2019 and 2025) and `bento/ubuntu-24.04` |
 | VirtualBox | Not tested yet | Same boxes as VMware Workstation |
 | VMware ESXi | Not tested yet | Same boxes as VMware Workstation |
 | Proxmox | Not tested yet | GOAD's templates `WinServer2019_x64`, `WinServer2025_x64` and `Ubuntu_2404_x64` |
@@ -95,9 +95,28 @@ load <instance>
 provision hoad-verify.yml
 ```
 
+On VMware Workstation, VirtualBox and VMware ESXi, run `disable_vagrant` from the GOAD console before you play: `vagrant/vagrant` is an administrator on every machine. Then restart the machines from the hypervisor, not with GOAD's `start` and `stop`, because Vagrant can no longer log in.
+
 On an instance made with HOAD 2026.12.2 or older, add the webs with `install_extension hoad-web`.
 
 After the installation, `C:\setup\hoad_cve_status.txt` on each Windows machine says which optional Windows CVE paths are still open with the build you deployed. The main path only uses misconfigurations that survive Windows updates.
+
+### CONTROLROOM cannot join the domain on Ludus
+
+If `ad-members.yml` fails because the SID of the domain is identical to the SID of the machine, sysprep failed on the Server 2022 machines and both kept the SID of the template. Seen on Ludus 1.11.5 in December 2026: Microsoft Edge updates itself on the first boot and leaves an app package that sysprep does not accept, and Ludus continues without an error. `C:\Windows\System32\Sysprep\Panther\setuperr.log` shows `0x3cf2`.
+
+Ludus 2.2.4 and newer remove this package and run sysprep again on their own, so update Ludus if you can. On an older version, on CONTROLROOM, in PowerShell as `localuser`, remove the package and run sysprep again. The machine restarts:
+
+```powershell
+Get-AppxPackage Microsoft.MicrosoftEdge.Stable | Remove-AppxPackage
+C:\Windows\System32\Sysprep\sysprep.exe /generalize /quiet /reboot /oobe /unattend:C:\ludus\sysprep\oob-disable.xml
+```
+
+When it is back, continue the installation of the same instance:
+
+```bash
+./goad.sh -t install -i <instance>
+```
 
 ## Attacking machine
 
